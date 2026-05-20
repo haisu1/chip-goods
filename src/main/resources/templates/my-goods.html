@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('我的商品 - 校园二手市场')"></head>
+<body>
+<header th:replace="fragments/layout :: header"></header>
+
+<main class="container main-content">
+    <h1>我的商品</h1>
+    <div class="goods-grid" id="goods-list"></div>
+    <div class="pagination" id="pagination"></div>
+</main>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+
+<script th:replace="fragments/layout :: user-script"></script>
+<script>
+    let currentPage = 1;
+
+    loadGoods();
+
+    function loadGoods() {
+        axios.get('/api/goods/my', {
+            params: { pageNum: currentPage, pageSize: 12 }
+        }).then(res => {
+            const page = res.data.data;
+            const list = document.getElementById('goods-list');
+            if (page.records.length === 0) {
+                list.innerHTML = '<p style="text-align:center;color:#999;padding:40px;">暂无商品，去<a href="/publish">发布一个</a>吧</p>';
+            } else {
+                list.innerHTML = page.records.map(g => {
+                    const firstImage = g.images ? g.images.split(',')[0] : '';
+                    const statusMap = { 0: '下架', 1: '在售', 2: '已售出' };
+                    return `
+                        <div class="goods-card">
+                            <div class="goods-image">
+                                <img src="${firstImage}" alt="${g.title}" onerror="this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZWVlIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGR5PSIuM2VtIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjOTk5IiBmb250LXNpemU9IjE0Ij7mmI7ph5HlnZrlj5c8L3RleHQ+PC9zdmc+'">
+                            </div>
+                            <div class="goods-info">
+                                <h3 class="goods-title">${g.title}</h3>
+                                <p class="goods-price">¥${g.price}</p>
+                                <p class="goods-meta">
+                                    <span>${statusMap[g.status]}</span>
+                                    <span>浏览 ${g.viewCount}</span>
+                                </p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            renderPagination(page.current, page.pages);
+        }).catch(err => {
+            console.error('加载失败:', err);
+            document.getElementById('goods-list').innerHTML = '<p style="text-align:center;color:#f00;padding:40px;">加载失败，请刷新重试</p>';
+        });
+    }
+
+    function renderPagination(current, pages) {
+        const pagination = document.getElementById('pagination');
+        let html = '';
+        for (let i = 1; i <= pages; i++) {
+            html += `<button class="${i === current ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+        }
+        pagination.innerHTML = html;
+    }
+
+    function goToPage(page) {
+        currentPage = page;
+        loadGoods();
+    }
+</script>
+</body>
+</html>

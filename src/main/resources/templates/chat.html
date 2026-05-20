@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('聊天 - 校园二手市场')"></head>
+<body>
+<header th:replace="fragments/layout :: header"></header>
+
+<main class="container main-content" id="chat-container" th:data-user-id="${otherUserId}">
+    <h1>与用户 <span id="other-user"></span> 聊天</h1>
+    <div class="chat-box" id="chat-box"></div>
+    <div class="chat-input">
+        <input type="text" id="message-input" placeholder="输入消息...">
+        <button onclick="sendMessage()">发送</button>
+    </div>
+</main>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+
+<script th:replace="fragments/layout :: user-script"></script>
+<script>
+    const otherUserId = document.getElementById('chat-container').dataset.userId;
+    document.getElementById('other-user').textContent = otherUserId;
+
+    loadMessages();
+    setInterval(loadMessages, 5000);
+
+    function loadMessages() {
+        axios.get('/api/message/conversation/' + otherUserId).then(res => {
+            const messages = res.data.data;
+            const box = document.getElementById('chat-box');
+            box.innerHTML = messages.map(m => `
+                <div class="chat-message ${m.senderId == ${otherUserId} ? 'left' : 'right'}">
+                    <div class="message-bubble">${m.content}</div>
+                </div>
+            `).join('');
+            box.scrollTop = box.scrollHeight;
+        });
+    }
+
+    function sendMessage() {
+        const input = document.getElementById('message-input');
+        const content = input.value.trim();
+        if (!content) return;
+        axios.post('/api/message/send', null, {
+            params: { receiverId: otherUserId, content }
+        }).then(res => {
+            input.value = '';
+            loadMessages();
+        });
+    }
+
+    document.getElementById('message-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') sendMessage();
+    });
+</script>
+</body>
+</html>

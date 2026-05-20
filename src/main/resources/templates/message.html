@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('消息 - 校园二手市场')"></head>
+<body>
+<header th:replace="fragments/layout :: header"></header>
+
+<main class="container main-content">
+    <h1>消息中心</h1>
+    <div class="message-list" id="message-list">
+        <p>加载中...</p>
+    </div>
+</main>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+
+<script th:replace="fragments/layout :: user-script"></script>
+<script>
+    loadContacts();
+
+    function loadContacts() {
+        axios.get('/api/message/contacts').then(res => {
+            const userIds = res.data.data;
+            const list = document.getElementById('message-list');
+            if (userIds.length === 0) {
+                list.innerHTML = '<p>暂无消息</p>';
+                return;
+            }
+            Promise.all(userIds.map(id =>
+                axios.get('/api/message/conversation/' + id).then(r => {
+                    const messages = r.data.data;
+                    const lastMsg = messages[messages.length - 1];
+                    return { userId: id, lastMessage: lastMsg };
+                })
+            )).then(contacts => {
+                list.innerHTML = contacts.map(c => `
+                    <div class="message-item" onclick="window.location.href='/message/${c.userId}'">
+                        <div class="message-avatar">${c.userId}</div>
+                        <div class="message-content">
+                            <div class="message-header">
+                                <span>用户 ${c.userId}</span>
+                                <span class="message-time">${c.lastMessage.createTime}</span>
+                            </div>
+                            <p class="message-preview">${c.lastMessage.content}</p>
+                        </div>
+                    </div>
+                `).join('');
+            });
+        });
+    }
+</script>
+</body>
+</html>

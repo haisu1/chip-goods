@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title}"></title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script>
+        axios.defaults.withCredentials = true;
+    </script>
+</head>
+<body>
+<header th:fragment="header">
+    <nav class="navbar">
+        <div class="container">
+            <a href="/" class="logo">校园二手市场</a>
+            <div class="nav-links">
+                <a href="/">首页</a>
+                <a href="/publish">发布商品</a>
+                <a href="/my/goods">我的商品</a>
+                <a href="/my/orders">我的订单</a>
+                <a href="/message">消息</a>
+                <span id="user-info"></span>
+            </div>
+        </div>
+    </nav>
+</header>
+<footer th:fragment="footer">
+    <div class="container">
+        <p>&copy; 2024 校园二手交易平台 - 专为高校学生设计</p>
+    </div>
+</footer>
+<script th:fragment="user-script">
+    axios.get('/api/user/current').then(res => {
+        const user = res.data.data;
+        const userInfo = document.getElementById('user-info');
+        if (user) {
+            if (user.role === 'ADMIN') {
+                userInfo.innerHTML = `
+                    <a href="/admin">管理后台</a>
+                    <span>欢迎，${user.realName}</span>
+                    <a href="javascript:void(0)" onclick="logout()">退出</a>
+                `;
+            } else {
+                userInfo.innerHTML = `
+                    <span>欢迎，${user.realName}</span>
+                    <a href="javascript:void(0)" onclick="logout()">退出</a>
+                `;
+            }
+        } else {
+            userInfo.innerHTML = `
+                <a href="/login">登录</a>
+                <a href="/register">注册</a>
+            `;
+        }
+    });
+
+    function logout() {
+        axios.post('/api/user/logout').then(res => {
+            window.location.reload();
+        });
+    }
+</script>
+</body>
+</html>

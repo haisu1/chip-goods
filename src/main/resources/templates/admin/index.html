@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('管理后台 - 校园二手市场')"></head>
+<body>
+<header th:replace="fragments/layout :: header"></header>
+
+<main class="container main-content">
+    <h1>管理后台</h1>
+    <div class="admin-nav">
+        <a href="/admin/goods">商品审核</a>
+        <a href="/admin/reports">举报处理</a>
+        <a href="/admin/orders">订单管理</a>
+    </div>
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h3>商品总数</h3>
+            <p id="total-goods">0</p>
+        </div>
+        <div class="stat-card">
+            <h3>订单总数</h3>
+            <p id="total-orders">0</p>
+        </div>
+        <div class="stat-card">
+            <h3>待审核商品</h3>
+            <p id="pending-audit">0</p>
+        </div>
+        <div class="stat-card">
+            <h3>待处理举报</h3>
+            <p id="pending-report">0</p>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+
+<script th:replace="fragments/layout :: user-script"></script>
+<script>
+    axios.get('/api/admin/stats').then(res => {
+        const data = res.data.data;
+        document.getElementById('total-goods').textContent = data.totalGoods;
+        document.getElementById('total-orders').textContent = data.totalOrders;
+        document.getElementById('pending-audit').textContent = data.pendingAudit;
+        document.getElementById('pending-report').textContent = data.pendingReport;
+    });
+</script>
+</body>
+</html>

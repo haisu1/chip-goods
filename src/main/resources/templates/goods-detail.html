@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('商品详情 - 校园二手市场')"></head>
+<body>
+<header th:replace="fragments/layout :: header"></header>
+
+<main class="container main-content" id="goods-detail" th:data-id="${goodsId}">
+    <div class="goods-detail-container">
+        <div class="goods-gallery" id="goods-gallery"></div>
+        <div class="goods-info">
+            <h1 id="goods-title"></h1>
+            <div class="goods-price-section">
+                <span class="price-label">售价</span>
+                <span class="goods-price" id="goods-price"></span>
+                <span class="original-price" id="original-price"></span>
+            </div>
+            <div class="goods-meta">
+                <span id="goods-category"></span>
+                <span>浏览 <span id="view-count"></span> 次</span>
+            </div>
+            <div class="seller-info">
+                <span>卖家：<span id="seller-name"></span></span>
+            </div>
+            <div class="goods-actions">
+                <button class="btn-primary" onclick="buyNow()">立即购买</button>
+                <button class="btn-secondary" onclick="contactSeller()">联系卖家</button>
+                <button class="btn-danger" onclick="showReportModal()">举报商品</button>
+            </div>
+        </div>
+    </div>
+    <div class="goods-description">
+        <h2>商品描述</h2>
+        <p id="goods-description"></p>
+    </div>
+</main>
+
+<div class="modal" id="report-modal">
+    <div class="modal-content">
+        <h3>举报商品</h3>
+        <div class="form-group">
+            <label>举报原因</label>
+            <select id="report-reason">
+                <option value="虚假信息">虚假信息</option>
+                <option value="违规物品">违规物品</option>
+                <option value="价格欺诈">价格欺诈</option>
+                <option value="其他">其他</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>详细描述</label>
+            <textarea id="report-description" rows="4"></textarea>
+        </div>
+        <div class="modal-actions">
+            <button class="btn-secondary" onclick="hideReportModal()">取消</button>
+            <button class="btn-primary" onclick="submitReport()">提交举报</button>
+        </div>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+
+<script th:replace="fragments/layout :: user-script"></script>
+<script>
+    const goodsId = document.getElementById('goods-detail').dataset.id;
+    let sellerId = null;
+
+    axios.get('/api/goods/' + goodsId).then(res => {
+        const goods = res.data.data;
+        if (!goods) {
+            alert('商品不存在');
+            window.location.href = '/';
+            return;
+        }
+        sellerId = goods.sellerId;
+        document.getElementById('goods-title').textContent = goods.title;
+        document.getElementById('goods-price').textContent = '¥' + goods.price;
+        if (goods.originalPrice) {
+            document.getElementById('original-price').textContent = '原价 ¥' + goods.originalPrice;
+        }
+        document.getElementById('view-count').textContent = goods.viewCount;
+        document.getElementById('goods-description').textContent = goods.description || '暂无描述';
+        
+        const gallery = document.getElementById('goods-gallery');
+        const placeholderImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjQwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZWVlIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGR5PSIuM2VtIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjOTk5IiBmb250LXNpemU9IjE2Ij7mmI7ph5HlnZrlj5c8L3RleHQ+PC9zdmc+';
+        if (goods.images) {
+            const images = goods.images.split(',');
+            gallery.innerHTML = images.map(img => `<img src="${img}" alt="商品图片" onerror="this.src='${placeholderImg}'">`).join('');
+        } else {
+            gallery.innerHTML = `<img src="${placeholderImg}" alt="商品图片">`;
+        }
+    });
+
+    function buyNow() {
+        axios.post('/api/order/create', null, { params: { goodsId } }).then(res => {
+            alert('下单成功，请尽快支付');
+            window.location.href = '/my/orders';
+        }).catch(err => {
+            alert(err.response.data.message || '下单失败');
+        });
+    }
+
+    function contactSeller() {
+        axios.get('/api/user/current').then(res => {
+            if (!res.data.data) {
+                alert('请先登录');
+                window.location.href = '/login';
+                return;
+            }
+            window.location.href = '/message/' + sellerId;
+        });
+    }
+
+    function showReportModal() {
+        document.getElementById('report-modal').style.display = 'flex';
+    }
+
+    function hideReportModal() {
+        document.getElementById('report-modal').style.display = 'none';
+    }
+
+    function submitReport() {
+        const reason = document.getElementById('report-reason').value;
+        const description = document.getElementById('report-description').value;
+        axios.post('/api/report/submit', null, {
+            params: { goodsId, reason, description }
+        }).then(res => {
+            alert('举报提交成功');
+            hideReportModal();
+        }).catch(err => {
+            alert(err.response.data.message || '举报失败');
+        });
+    }
+</script>
+</body>
+</html>

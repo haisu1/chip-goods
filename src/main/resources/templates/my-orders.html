@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('我的订单 - 校园二手市场')"></head>
+<body>
+<header th:replace="fragments/layout :: header"></header>
+
+<main class="container main-content">
+    <h1>我的订单</h1>
+    <div class="tabs">
+        <button class="tab-btn active" data-type="buyer">我买到的</button>
+        <button class="tab-btn" data-type="seller">我卖出的</button>
+    </div>
+    <div class="order-list" id="order-list"></div>
+    <div class="pagination" id="pagination"></div>
+</main>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+
+<script th:replace="fragments/layout :: user-script"></script>
+<script>
+    let currentType = 'buyer';
+    let currentPage = 1;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            currentType = this.dataset.type;
+            currentPage = 1;
+            loadOrders();
+        });
+    });
+
+    loadOrders();
+
+    function loadOrders() {
+        const url = currentType === 'buyer' ? '/api/order/buyer' : '/api/order/seller';
+        axios.get(url, { params: { pageNum: currentPage, pageSize: 10 } }).then(res => {
+            const page = res.data.data;
+            const list = document.getElementById('order-list');
+            list.innerHTML = page.records.map(order => createOrderCard(order)).join('');
+            renderPagination(page.current, page.pages);
+        });
+    }
+
+    function createOrderCard(order) {
+        const statusMap = { 0: '待支付', 1: '已支付', 2: '已完成', 3: '已取消' };
+        const firstImage = order.goodsImages ? order.goodsImages.split(',')[0] : '/static/images/placeholder.png';
+        let actions = '';
+        if (order.status === 0) {
+            actions = `
+                <button class="btn-primary" onclick="payOrder(${order.id})">支付</button>
+                <button class="btn-secondary" onclick="cancelOrder(${order.id})">取消</button>
+            `;
+        } else if (order.status === 1 && currentType === 'buyer') {
+            actions = `<button class="btn-primary" onclick="completeOrder(${order.id})">确认收货</button>`;
+        }
+        return `
+            <div class="order-card">
+                <div class="order-header">
+                    <span>订单号：${order.orderNo}</span>
+                    <span class="order-status ${order.status === 3 ? 'cancelled' : ''}">${statusMap[order.status]}</span>
+                </div>
+                <div class="order-body">
+                    <img src="${firstImage}" alt="${order.goodsTitle}">
+                    <div class="order-info">
+                        <h3>${order.goodsTitle}</h3>
+                        <p class="order-price">¥${order.price}</p>
+                        <p>${currentType === 'buyer' ? '卖家：' + order.sellerName : '买家：' + order.buyerName}</p>
+                    </div>
+                </div>
+                <div class="order-actions">${actions}</div>
+            </div>
+        `;
+    }
+
+    function payOrder(id) {
+        axios.post('/api/order/pay/' + id).then(res => {
+            alert('支付成功');
+            loadOrders();
+        }).catch(err => alert(err.response.data.message));
+    }
+
+    function cancelOrder(id) {
+        if (confirm('确定取消订单吗？')) {
+            axios.post('/api/order/cancel/' + id, null, { params: { cancelReason: '用户取消' } })
+                .then(res => {
+                    alert('订单已取消');
+                    loadOrders();
+                }).catch(err => alert(err.response.data.message));
+        }
+    }
+
+    function completeOrder(id) {
+        if (confirm('确定已收到商品吗？')) {
+            axios.post('/api/order/complete/' + id).then(res => {
+                alert('交易已完成');
+                loadOrders();
+            }).catch(err => alert(err.response.data.message));
+        }
+    }
+
+    function renderPagination(current, pages) {
+        const pagination = document.getElementById('pagination');
+        let html = '';
+        for (let i = 1; i <= pages; i++) {
+            html += `<button class="${i === current ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+        }
+        pagination.innerHTML = html;
+    }
+
+    function goToPage(page) {
+        currentPage = page;
+        loadOrders();
+    }
+</script>
+</body>
+</html>

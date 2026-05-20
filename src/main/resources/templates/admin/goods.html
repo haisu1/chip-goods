@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('商品审核 - 管理后台')"></head>
+<body>
+<header th:replace="fragments/layout :: header"></header>
+
+<main class="container main-content">
+    <h1>商品审核</h1>
+    <div class="admin-table">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>标题</th>
+                    <th>价格</th>
+                    <th>卖家</th>
+                    <th>审核状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="goods-tbody"></tbody>
+        </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+</main>
+
+<div class="modal" id="audit-modal">
+    <div class="modal-content">
+        <h3>审核商品</h3>
+        <input type="hidden" id="audit-goods-id">
+        <div class="form-group">
+            <label>审核意见</label>
+            <textarea id="audit-reason" rows="3"></textarea>
+        </div>
+        <div class="modal-actions">
+            <button class="btn-secondary" onclick="hideModal()">取消</button>
+            <button class="btn-danger" onclick="doAudit(2)">不通过</button>
+            <button class="btn-primary" onclick="doAudit(1)">通过</button>
+        </div>
+    </div>
+</div>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+
+<script th:replace="fragments/layout :: user-script"></script>
+<script>
+    let currentPage = 1;
+    loadGoods();
+
+    function loadGoods() {
+        axios.get('/api/admin/goods/list', { params: { pageNum: currentPage, pageSize: 10 } }).then(res => {
+            const page = res.data.data;
+            const tbody = document.getElementById('goods-tbody');
+            const statusMap = { 0: '待审核', 1: '已通过', 2: '不通过' };
+            tbody.innerHTML = page.records.map(g => `
+                <tr>
+                    <td>${g.id}</td>
+                    <td>${g.title}</td>
+                    <td>¥${g.price}</td>
+                    <td>${g.sellerId}</td>
+                    <td>${statusMap[g.auditStatus]}</td>
+                    <td>
+                        <button onclick="showAuditModal(${g.id})">审核</button>
+                        <button onclick="window.location.href='/goods/${g.id}'">查看</button>
+                    </td>
+                </tr>
+            `).join('');
+            renderPagination(page.current, page.pages);
+        });
+    }
+
+    function showAuditModal(id) {
+        document.getElementById('audit-goods-id').value = id;
+        document.getElementById('audit-reason').value = '';
+        document.getElementById('audit-modal').style.display = 'flex';
+    }
+
+    function hideModal() {
+        document.getElementById('audit-modal').style.display = 'none';
+    }
+
+    function doAudit(status) {
+        const id = document.getElementById('audit-goods-id').value;
+        const reason = document.getElementById('audit-reason').value;
+        axios.post('/api/admin/goods/audit/' + id, null, {
+            params: { auditStatus: status, auditReason: reason }
+        }).then(res => {
+            alert('审核完成');
+            hideModal();
+            loadGoods();
+        });
+    }
+
+    function renderPagination(current, pages) {
+        const pagination = document.getElementById('pagination');
+        let html = '';
+        for (let i = 1; i <= pages; i++) {
+            html += `<button class="${i === current ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+        }
+        pagination.innerHTML = html;
+    }
+
+    function goToPage(page) {
+        currentPage = page;
+        loadGoods();
+    }
+</script>
+</body>
+</html>

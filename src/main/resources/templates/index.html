@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="fragments/layout :: head('首页 - 校园二手市场')"></head>
+<body>
+<header th:replace="fragments/layout :: header"></header>
+
+<main class="container main-content">
+    <div class="search-bar">
+        <input type="text" id="search-input" placeholder="搜索商品...">
+        <select id="category-select">
+            <option value="">全部分类</option>
+        </select>
+        <button onclick="searchGoods()">搜索</button>
+    </div>
+
+    <div class="recommend-section" id="recommend-section" style="display:none">
+        <h2>为你推荐</h2>
+        <div class="goods-grid" id="recommend-list"></div>
+    </div>
+
+    <h2>最新发布</h2>
+    <div class="goods-grid" id="goods-list"></div>
+
+    <div class="pagination" id="pagination"></div>
+</main>
+
+<footer th:replace="fragments/layout :: footer"></footer>
+
+<script th:replace="fragments/layout :: user-script"></script>
+<script>
+    let currentPage = 1;
+    let currentKeyword = '';
+    let currentCategory = null;
+
+    axios.get('/api/category/all').then(res => {
+        const categories = res.data.data;
+        const select = document.getElementById('category-select');
+        categories.forEach(c => {
+            const option = document.createElement('option');
+            option.value = c.id;
+            option.textContent = c.name;
+            select.appendChild(option);
+        });
+    });
+
+    checkLoginAndLoadRecommend();
+    loadGoods();
+
+    function checkLoginAndLoadRecommend() {
+        axios.get('/api/user/current').then(res => {
+            const user = res.data.data;
+            if (user) {
+                document.getElementById('recommend-section').style.display = 'block';
+                loadRecommendGoods(user.id);
+            }
+        });
+    }
+
+    function loadRecommendGoods(userId) {
+        axios.get('/api/goods/recommend', { params: { userId, limit: 6 } }).then(res => {
+            const goods = res.data.data;
+            const list = document.getElementById('recommend-list');
+            list.innerHTML = goods.map(g => createGoodsCard(g)).join('');
+        });
+    }
+
+    function searchGoods() {
+        currentPage = 1;
+        currentKeyword = document.getElementById('search-input').value;
+        currentCategory = document.getElementById('category-select').value || null;
+        loadGoods();
+    }
+
+    function loadGoods() {
+        axios.get('/api/goods/list', {
+            params: { pageNum: currentPage, pageSize: 12, keyword: currentKeyword, categoryId: currentCategory }
+        }).then(res => {
+            const page = res.data.data;
+            const list = document.getElementById('goods-list');
+            list.innerHTML = page.records.map(g => createGoodsCard(g)).join('');
+            renderPagination(page.current, page.pages);
+        });
+    }
+
+    function createGoodsCard(goods) {
+        const firstImage = goods.images ? goods.images.split(',')[0] : '';
+        const placeholderImg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZWVlIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGR5PSIuM2VtIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjOTk5IiBmb250LXNpemU9IjE0Ij7mmI7ph5HlnZrlj5c8L3RleHQ+PC9zdmc+';
+        return `
+            <div class="goods-card" onclick="window.location.href='/goods/${goods.id}'">
+                <div class="goods-image">
+                    <img src="${firstImage}" alt="${goods.title}" onerror="this.src='${placeholderImg}'">
+                </div>
+                <div class="goods-info">
+                    <h3 class="goods-title">${goods.title}</h3>
+                    <p class="goods-price">¥${goods.price}</p>
+                    <p class="goods-meta">
+                        <span>浏览 ${goods.viewCount}</span>
+                    </p>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderPagination(current, pages) {
+        const pagination = document.getElementById('pagination');
+        let html = '';
+        for (let i = 1; i <= pages; i++) {
+            html += `<button class="${i === current ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+        }
+        pagination.innerHTML = html;
+    }
+
+    function goToPage(page) {
+        currentPage = page;
+        loadGoods();
+    }
+</script>
+</body>
+</html>

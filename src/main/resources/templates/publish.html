@@ -89,19 +89,37 @@
 
     document.getElementById('publish-form').addEventListener('submit', function(e) {
         e.preventDefault();
+        
+        const categorySelect = document.getElementById('categoryId');
+        const categoryId = categorySelect.value ? parseInt(categorySelect.value) : null;
+        if (!categoryId) {
+            alert('请选择商品分类');
+            return;
+        }
+        
+        const priceValue = document.getElementById('price').value;
+        if (!priceValue || parseFloat(priceValue) <= 0) {
+            alert('请输入正确的售价');
+            return;
+        }
+        
         const data = {
-            title: document.getElementById('title').value,
-            categoryId: parseInt(document.getElementById('categoryId').value),
-            price: parseFloat(document.getElementById('price').value),
+            title: document.getElementById('title').value.trim(),
+            categoryId: categoryId,
+            price: parseFloat(priceValue),
             originalPrice: document.getElementById('originalPrice').value ? parseFloat(document.getElementById('originalPrice').value) : null,
-            description: document.getElementById('description').value,
-            images: uploadedImages.join(',')
+            description: document.getElementById('description').value.trim(),
+            images: uploadedImages.length > 0 ? uploadedImages.join(',') : null
         };
+        
+        console.log('提交的商品数据:', data);
+        
         axios.post('/api/goods/publish', data).then(res => {
             alert('发布成功');
-            window.location.href = '/';
+            window.location.href = '/my/goods';
         }).catch(err => {
-            alert(err.response.data.message || '发布失败');
+            console.error('发布失败:', err);
+            alert(err.response?.data?.message || '发布失败');
         });
     });
 </script>
